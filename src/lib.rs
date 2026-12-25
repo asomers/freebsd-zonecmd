@@ -12,7 +12,7 @@
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-use std::{io, os::fd::AsRawFd};
+use std::{io, iter::FusedIterator, os::fd::AsRawFd};
 
 use nix::ioctl_readwrite;
 
@@ -80,6 +80,7 @@ fn report_zones_with_chunk<F: AsRawFd>(
         entries_available: 0,
         header_set: false,
         exhausted: false,
+        yielded: 0,
     };
     zones.fetch_chunk()?;
     Ok(zones)
@@ -330,6 +331,7 @@ pub struct ReportZones<'a, F: AsRawFd> {
     entries_available: u32,
     header_set:        bool,
     exhausted:         bool,
+    yielded:           u32,
 }
 
 impl<'a, F: AsRawFd> ReportZones<'a, F> {
@@ -399,6 +401,7 @@ impl<'a, F: AsRawFd> Iterator for ReportZones<'a, F> {
             if self.chunk_index < self.chunk_entries.len() {
                 let entry = self.chunk_entries[self.chunk_index];
                 self.chunk_index += 1;
+                self.yielded += 1;
                 return Some(Ok(entry));
             }
 
@@ -415,7 +418,20 @@ impl<'a, F: AsRawFd> Iterator for ReportZones<'a, F> {
             };
         }
     }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let buffered = self.chunk_entries.len().saturating_sub(self.chunk_index);
+        if self.exhausted {
+            (buffered, Some(buffered))
+        } else {
+            let total_left =
+                (self.entries_available as usize).saturating_sub(self.yielded as usize);
+            (buffered.min(total_left), Some(total_left.max(buffered)))
+        }
+    }
 }
+
+impl<'a, F: AsRawFd> FusedIterator for ReportZones<'a, F> {}
 /// A single zone entry from a report-zones operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ZoneEntry {
@@ -631,5 +647,56 @@ mod tests {
         });
         assert_eq!(entry.zone_condition, ZoneCondition::Empty);
         assert_eq!(entry.write_pointer_lba, Some(4096));
+    }
+
+    fn dummy_entry() -> ZoneEntry {
+        ZoneEntry::from(ffi::disk_zone_rep_entry {
+            zone_length: 1,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn report_zones_size_hint() {
+        let fd = -1i32;
+        let mut zones = ReportZones {
+            device:            &fd,
+            options:           ReportOptions::All,
+            starting_lba:      0,
+            chunksize:         16384,
+            chunk_entries:     vec![dummy_entry(), dummy_entry()],
+            chunk_index:       0,
+            header:            ReportHeader::default(),
+            entries_available: 10,
+            header_set:        true,
+            exhausted:         false,
+            yielded:           0,
+        };
+        assert_eq!(zones.size_hint(), (2, Some(10)));
+        assert!(zones.next().unwrap().is_ok());
+        assert_eq!(zones.size_hint(), (1, Some(9)));
+    }
+
+    #[test]
+    fn report_zones_fused_after_exhaust() {
+        let fd = -1i32;
+        let mut zones = ReportZones {
+            device:            &fd,
+            options:           ReportOptions::All,
+            starting_lba:      0,
+            chunksize:         16384,
+            chunk_entries:     vec![dummy_entry()],
+            chunk_index:       0,
+            header:            ReportHeader::default(),
+            entries_available: 1,
+            header_set:        true,
+            exhausted:         true,
+            yielded:           0,
+        };
+        assert_eq!(zones.size_hint(), (1, Some(1)));
+        assert!(zones.next().unwrap().is_ok());
+        assert_eq!(zones.size_hint(), (0, Some(0)));
+        assert!(zones.next().is_none());
+        assert!(zones.next().is_none());
     }
 }
