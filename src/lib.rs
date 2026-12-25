@@ -16,15 +16,14 @@ use std::{io, os::fd::AsRawFd};
 
 use nix::ioctl_readwrite;
 
-cfg_if::cfg_if! {
-    if #[cfg(target_pointer_width = "64")] {
-        mod ffi64;
-        use ffi64 as ffi;
-    } else if #[cfg(target_pointer_width = "32")] {
-        mod ffi32;
-        use ffi32 as ffi;
-    }
-}
+#[cfg(target_pointer_width = "64")]
+mod ffi64;
+#[cfg(target_pointer_width = "64")]
+use ffi64 as ffi;
+#[cfg(target_pointer_width = "32")]
+mod ffi32;
+#[cfg(target_pointer_width = "32")]
+use ffi32 as ffi;
 
 // Nix's ioctl macros create `pub` functions. Put them into a module to hide them from public
 // consumers.

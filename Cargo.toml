@@ -22,8 +22,6 @@ default = []
 gzoned = ["dep:mdconfig", "dep:tempfile"]
 
 [dependencies]
-cfg-if = "1.0"
-libc = { version = "0.2.154", features = ["extra_traits"] }
 mdconfig = { version = "0.2.0", optional = true }
 nix = { version = ">=0.24.0,<0.32.0", default-features = false, features = ["ioctl"] }
 tempfile = { version = "3.8", optional = true }
