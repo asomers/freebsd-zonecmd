@@ -384,7 +384,7 @@ impl<'a, F: AsRawFd> ReportZones<'a, F> {
         if !more_data {
             self.exhausted = true;
         } else if let Some(last) = self.chunk_entries.last() {
-            self.starting_lba = last.zone_start_lba + last.zone_length;
+            self.starting_lba = last.zone_start_lba.saturating_add(last.zone_length);
         } else {
             self.exhausted = true;
         }
