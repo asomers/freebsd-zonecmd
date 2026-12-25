@@ -71,10 +71,6 @@ impl Builder {
 
     /// Add an inclusive range of zones that should be treated as conventional, not sequential.
     pub fn conventional_zones(&mut self, zones: RangeInclusive<u64>) -> &mut Self {
-        assert!(
-            self.conventional_zones.len() < 16,
-            "gzoned has a maximum of 16 conventional zone ranges"
-        );
         self.conventional_zones.push(zones);
         self
     }
