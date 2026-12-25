@@ -141,6 +141,7 @@ fn zone_condition_str(condition: ZoneCondition) -> &'static str {
         ZoneCondition::ImplicitOpen => "Implicit Open",
         ZoneCondition::ExplicitOpen => "Explicit Open",
         ZoneCondition::Closed => "Closed",
+        ZoneCondition::Inactive => "Inactive",
         ZoneCondition::ReadOnly => "Readonly",
         ZoneCondition::Full => "Full",
         ZoneCondition::Offline => "Offline",

@@ -421,7 +421,10 @@ pub struct ZoneEntry {
     pub zone_length:       u64,
     /// Starting LBA of the zone.
     pub zone_start_lba:    u64,
-    /// Write pointer LBA, if applicable.
+    /// Write pointer LBA, if defined for this zone's condition.
+    ///
+    /// `None` when ZBC/ZAC leave the pointer undefined for the zone condition or when the device
+    /// reports [`WRITE_POINTER_NA`].
     pub write_pointer_lba: Option<u64>,
 }
 
@@ -439,7 +442,10 @@ impl ZoneEntry {
 
 impl From<ffi::disk_zone_rep_entry> for ZoneEntry {
     fn from(entry: ffi::disk_zone_rep_entry) -> Self {
-        let write_pointer_lba = if entry.write_pointer_lba == WRITE_POINTER_NA {
+        let zone_condition = ZoneCondition::from(entry.zone_condition);
+        let write_pointer_lba = if zone_condition.write_pointer_invalid()
+            || entry.write_pointer_lba == WRITE_POINTER_NA
+        {
             None
         } else {
             Some(entry.write_pointer_lba)
@@ -447,7 +453,7 @@ impl From<ffi::disk_zone_rep_entry> for ZoneEntry {
 
         Self {
             zone_type: ZoneType::from(entry.zone_type),
-            zone_condition: ZoneCondition::from(entry.zone_condition),
+            zone_condition,
             zone_flags: entry.zone_flags,
             zone_length: entry.zone_length,
             zone_start_lba: entry.zone_start_lba,
@@ -493,6 +499,8 @@ pub enum ZoneCondition {
     ExplicitOpen,
     /// Closed.
     Closed,
+    /// Inactive.
+    Inactive,
     /// Read-only.
     ReadOnly,
     /// Full.
@@ -511,11 +519,24 @@ impl From<u8> for ZoneCondition {
             x if x == ffi::DISK_ZONE_COND_IMPLICIT_OPEN as u8 => Self::ImplicitOpen,
             x if x == ffi::DISK_ZONE_COND_EXPLICIT_OPEN as u8 => Self::ExplicitOpen,
             x if x == ffi::DISK_ZONE_COND_CLOSED as u8 => Self::Closed,
+            x if x == ffi::DISK_ZONE_COND_INACTIVE as u8  => Self::Inactive,
             x if x == ffi::DISK_ZONE_COND_READONLY as u8 => Self::ReadOnly,
             x if x == ffi::DISK_ZONE_COND_FULL as u8 => Self::Full,
             x if x == ffi::DISK_ZONE_COND_OFFLINE as u8 => Self::Offline,
             _ => Self::Unknown(condition),
         }
+    }
+}
+
+impl ZoneCondition {
+    /// Returns true if ZBC/ZAC leave the write pointer undefined.
+    ///
+    /// Matches `DISK_ZONE_WP_INVALID` in `<sys/disk_zone.h>`.
+    fn write_pointer_invalid(self) -> bool {
+        matches!(
+            self,
+            Self::NotWritePointer | Self::Inactive | Self::ReadOnly | Self::Full | Self::Offline
+        )
     }
 }
 
@@ -555,5 +576,52 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(entry.write_pointer_lba, None);
+    }
+
+    #[test]
+    fn zone_entry_write_pointer_invalid_by_condition() {
+        let nwp = ZoneEntry::from(ffi::disk_zone_rep_entry {
+            zone_type: ffi::DISK_ZONE_TYPE_CONVENTIONAL as u8,
+            zone_condition: ffi::DISK_ZONE_COND_NOT_WP as u8,
+            zone_length: 1,
+            write_pointer_lba: 0,
+            ..Default::default()
+        });
+        assert_eq!(nwp.zone_condition, ZoneCondition::NotWritePointer);
+        assert_eq!(nwp.write_pointer_lba, None);
+
+        let full = ZoneEntry::from(ffi::disk_zone_rep_entry {
+            zone_type: ffi::DISK_ZONE_TYPE_SEQ_REQUIRED as u8,
+            zone_condition: ffi::DISK_ZONE_COND_FULL as u8,
+            zone_length: 1,
+            write_pointer_lba: 123,
+            ..Default::default()
+        });
+        assert_eq!(full.zone_condition, ZoneCondition::Full);
+        assert_eq!(full.write_pointer_lba, None);
+
+        let inactive = ZoneEntry::from(ffi::disk_zone_rep_entry {
+            zone_type: ffi::DISK_ZONE_TYPE_SEQ_REQUIRED as u8,
+            zone_condition: ffi::DISK_ZONE_COND_INACTIVE as u8,
+            zone_length: 1,
+            write_pointer_lba: 123,
+            ..Default::default()
+        });
+        assert_eq!(inactive.zone_condition, ZoneCondition::Inactive);
+        assert_eq!(inactive.write_pointer_lba, None);
+    }
+
+    #[test]
+    fn zone_entry_write_pointer_valid() {
+        let entry = ZoneEntry::from(ffi::disk_zone_rep_entry {
+            zone_type: ffi::DISK_ZONE_TYPE_SEQ_REQUIRED as u8,
+            zone_condition: ffi::DISK_ZONE_COND_EMPTY as u8,
+            zone_length: 1,
+            zone_start_lba: 4096,
+            write_pointer_lba: 4096,
+            ..Default::default()
+        });
+        assert_eq!(entry.zone_condition, ZoneCondition::Empty);
+        assert_eq!(entry.write_pointer_lba, Some(4096));
     }
 }
