@@ -99,21 +99,29 @@ pub trait ZonedDevice: AsRawFd + Sized {
     }
 
     /// Open the zone beginning at `start_lba`, or all zones if `all` is true.
+    ///
+    /// The device must be opened for write.
     fn open_zone(&self, start_lba: u64, all: bool) -> io::Result<()> {
         rwp_cmd(self, ffi::DISK_ZONE_OPEN as u8, start_lba, all)
     }
 
     /// Close the zone beginning at `start_lba`, or all zones if `all` is true.
+    ///
+    /// The device must be opened for write.
     fn close_zone(&self, start_lba: u64, all: bool) -> io::Result<()> {
         rwp_cmd(self, ffi::DISK_ZONE_CLOSE as u8, start_lba, all)
     }
 
     /// Finish the zone beginning at `start_lba`, or all zones if `all` is true.
+    ///
+    /// The device must be opened for write.
     fn finish_zone(&self, start_lba: u64, all: bool) -> io::Result<()> {
         rwp_cmd(self, ffi::DISK_ZONE_FINISH as u8, start_lba, all)
     }
 
     /// Reset the write pointer for the zone beginning at `start_lba`, or all zones if `all` is true.
+    ///
+    /// The device must be opened for write.
     fn reset_write_pointer(&self, start_lba: u64, all: bool) -> io::Result<()> {
         rwp_cmd(self, ffi::DISK_ZONE_RWP as u8, start_lba, all)
     }
@@ -519,7 +527,7 @@ impl From<u8> for ZoneCondition {
             x if x == ffi::DISK_ZONE_COND_IMPLICIT_OPEN as u8 => Self::ImplicitOpen,
             x if x == ffi::DISK_ZONE_COND_EXPLICIT_OPEN as u8 => Self::ExplicitOpen,
             x if x == ffi::DISK_ZONE_COND_CLOSED as u8 => Self::Closed,
-            x if x == ffi::DISK_ZONE_COND_INACTIVE as u8  => Self::Inactive,
+            x if x == ffi::DISK_ZONE_COND_INACTIVE as u8 => Self::Inactive,
             x if x == ffi::DISK_ZONE_COND_READONLY as u8 => Self::ReadOnly,
             x if x == ffi::DISK_ZONE_COND_FULL as u8 => Self::Full,
             x if x == ffi::DISK_ZONE_COND_OFFLINE as u8 => Self::Offline,
@@ -547,6 +555,7 @@ pub mod raw {
 
 /// Helpers for creating temporary gzoned(8) devices.
 #[cfg(feature = "gzoned")]
+#[cfg_attr(docsrs, doc(cfg(feature = "gzoned")))]
 pub mod gzoned;
 
 #[cfg(test)]
