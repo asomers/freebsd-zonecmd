@@ -9,7 +9,7 @@ i386)
 	;;
 esac
 
-cat > src/${FFI_RS} << HERE
+cat > ${CRATEDIR}/src/${FFI_RS} << HERE
 #![allow(non_camel_case_types)]
 #![allow(non_upper_case_globals)]
 #![allow(unused)]
