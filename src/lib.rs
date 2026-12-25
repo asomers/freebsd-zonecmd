@@ -40,7 +40,7 @@ pub const WRITE_POINTER_NA: u64 = u64::MAX;
 /// Default number of zone entries to request per `DIOCZONECMD` call.
 ///
 /// The kernel may return fewer entries than requested, based on `maxphys`.
-pub const DEFAULT_CHUNKSIZE: u32 = 16384;
+const DEFAULT_CHUNKSIZE: u32 = 16384;
 
 fn zonecmd_ioctl<F: AsRawFd>(fd: &F, args: &mut ffi::disk_zone_args) -> io::Result<()> {
     unsafe { ioctl::dioczonecmd(fd.as_raw_fd(), args) }?;
