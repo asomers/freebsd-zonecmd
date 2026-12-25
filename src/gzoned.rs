@@ -120,10 +120,12 @@ impl Gzoned {
 
 impl Drop for Gzoned {
     fn drop(&mut self) {
-        Command::new("gzoned")
+        let result = Command::new("gzoned")
             .args(["stop", "-f"])
             .arg(&self.pb)
-            .output()
-            .expect("failed to tear down the gzoned device");
+            .output();
+        if !std::thread::panicking() {
+            result.expect("failed to tear down the gzoned device");
+        }
     }
 }
