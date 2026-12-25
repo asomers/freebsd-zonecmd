@@ -19,7 +19,7 @@ jobs:
             rust_version: 1.85.0
             target: x86_64-unknown-freebsd
             arch: x86_64
-          - freebsd_version: "15.1"
+          - freebsd_version: "15.2"
             rust_version: nightly
             target: x86_64-unknown-freebsd
             arch: x86_64
