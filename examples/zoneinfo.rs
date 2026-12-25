@@ -111,7 +111,7 @@ fn print_zone(entry: &ZoneEntry) {
     };
 
     let sequential = if entry.non_sequential() {
-        "Conventional"
+        "Non Sequential"
     } else {
         "Sequential"
     };
