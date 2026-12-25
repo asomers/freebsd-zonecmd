@@ -111,6 +111,7 @@ fn finish_zone() {
         .map(Result::unwrap)
         .collect::<Vec<_>>();
     assert_eq!(zones[2].zone_condition, ZoneCondition::Full);
+    assert!(zones[2].write_pointer_lba.is_none());
 }
 
 #[named]
@@ -168,8 +169,7 @@ fn report_zones() {
             i as u64 * u64::from(DEFAULT_ZONESIZE)
         );
         assert_eq!(zones[i].zone_length, u64::from(DEFAULT_ZONESIZE));
-        // Disable this assertion.  It fails due to a bug in gzoned.
-        // assert!(zones[i].write_pointer_lba.is_none() );
+        assert!(zones[i].write_pointer_lba.is_none());
     }
     for i in 2..zones.len() {
         assert_eq!(zones[i].zone_type, ZoneType::SeqRequired);
